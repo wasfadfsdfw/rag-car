@@ -1,0 +1,13 @@
+# GPU 服务器专用依赖（在 requirements.txt 基础上额外安装）
+# pip install -r requirements.txt
+# pip install -r requirements_gpu.txt
+
+torch>=2.8.0
+transformers>=4.40.0
+accelerate>=0.30.0
+FlagEmbedding>=1.2.0
+sentence-transformers>=3.0.0
+qwen-vl-utils>=0.0.8
+fastapi>=0.110.0
+uvicorn>=0.29.0
+pydantic>=2.0.0

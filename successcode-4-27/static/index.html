@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<title>汽车维修手册 AI 助手</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github.min.css">
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
+<style>
+  html, body { height: 100%; overflow: hidden; }
+  @supports (-webkit-touch-callout: none) {
+    html, body { height: -webkit-fill-available; }
+  }
+  .msg-content h2 { font-size: 1rem; font-weight: 700; margin: .75rem 0 .25rem; color: #1e3a5f; border-bottom: 1px solid #cbd5e1; padding-bottom: 2px; }
+  .msg-content h3 { font-size: .9rem; font-weight: 600; margin: .6rem 0 .2rem; color: #334155; }
+  .msg-content p  { margin: .3rem 0; }
+  .msg-content ul, .msg-content ol { padding-left: 1.2rem; margin: .3rem 0; }
+  .msg-content li { margin: .15rem 0; }
+  .msg-content strong { color: #1e3a5f; }
+  .msg-content pre { background: #f8fafc; border-radius: 6px; padding: .6rem; overflow-x: auto; margin: .4rem 0; }
+  .msg-content code { font-size: .82rem; }
+  .msg-content table { border-collapse: collapse; width: 100%; margin: .4rem 0; font-size: .82rem; }
+  .msg-content th { background: #e2e8f0; padding: 4px 8px; border: 1px solid #cbd5e1; text-align: left; }
+  .msg-content td { padding: 4px 8px; border: 1px solid #e2e8f0; }
+  .msg-content tr:nth-child(even) td { background: #f8fafc; }
+  .step-table { border-collapse: collapse; width: 100%; font-size: .78rem; margin-top: .4rem; }
+  .step-table th { background: #dbeafe; padding: 3px 6px; border: 1px solid #bfdbfe; }
+  .step-table td { padding: 3px 6px; border: 1px solid #e2e8f0; }
+  .step-table tr:nth-child(even) td { background: #f0f9ff; }
+  #lightbox { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 9999; align-items: center; justify-content: center; cursor: zoom-out; }
+  #lightbox.active { display: flex; }
+  #lightbox img { max-width: 90vw; max-height: 90vh; border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,.5); }
+  .step-img { cursor: zoom-in; transition: opacity .15s; }
+  .step-img:hover { opacity: .85; }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  @media (max-width: 768px) {
+    #stepsPanel { display: none !important; }
+    #stepsToggleBtn { display: flex !important; }
+    #mobilePanelOverlay { display: flex; }
+  }
+</style>
+</head>
+<body class="bg-slate-100 flex flex-col h-full">
+
+<!-- 顶部标题栏 -->
+<header class="bg-slate-900 text-white px-5 py-3 flex items-center justify-between shrink-0 shadow-md">
+  <div class="flex items-center gap-2 font-semibold text-base">
+    <span>🔧</span>
+    <span>汽车维修手册 AI 助手</span>
+  </div>
+  <div class="flex items-center gap-3">
+    <button id="stepsToggleBtn" onclick="toggleMobilePanel()"
+      class="hidden items-center gap-1 text-xs bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-full transition">
+      📄 步骤面板
+    </button>
+    <button onclick="clearSession()"
+      class="text-xs bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-full transition">
+      新对话
+    </button>
+  </div>
+</header>
+
+<!-- 主体 -->
+<div class="flex flex-1 overflow-hidden">
+
+  <!-- 左侧对话区 -->
+  <div class="flex flex-col flex-1 bg-white border-r border-slate-200 min-w-0">
+    <div id="messages" class="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-3">
+      <!-- 欢迎消息 -->
+      <div class="self-start max-w-[85%] bg-slate-100 rounded-2xl rounded-tl-sm px-4 py-3 text-sm text-slate-700 leading-relaxed">
+        你好！我是汽车维修手册 AI 助手。<br>
+        可以问我维修步骤、故障码诊断（如 <code class="bg-white px-1 rounded text-blue-700">B2479</code>）等问题。
+      </div>
+    </div>
+
+    <!-- 底部输入区 -->
+    <div class="border-t border-slate-200 px-4 py-3 bg-white shrink-0">
+      <div class="flex gap-2 items-end">
+        <textarea id="queryInput" rows="1"
+          placeholder="输入问题，点击发送..."
+          class="flex-1 resize-none border border-slate-300 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-slate-600 transition leading-relaxed max-h-32 overflow-y-auto"
+          oninput="autoResize(this)"></textarea>
+        <button id="sendBtn" onclick="sendQuery()"
+          class="shrink-0 bg-slate-900 hover:bg-slate-700 disabled:bg-slate-400 text-white px-5 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer disabled:cursor-not-allowed">
+          发送
+        </button>
+      </div>
+      <div id="statusBar" class="text-xs text-slate-400 mt-1.5 h-4"></div>
+    </div>
+  </div>
+
+  <!-- 右侧步骤面板 -->
+  <div id="stepsPanel" class="w-96 shrink-0 overflow-y-auto bg-slate-50 border-l border-slate-200 hidden flex-col">
+    <div class="sticky top-0 bg-slate-50 border-b border-slate-200 px-4 py-3 z-10">
+      <div id="stepsTitle" class="font-semibold text-sm text-slate-800">📄 步骤面板</div>
+      <div id="stepsDocType" class="text-xs text-slate-500 mt-0.5"></div>
+    </div>
+    <div id="stepsList" class="px-4 py-3 flex flex-col gap-3"></div>
+  </div>
+</div>
+
+<!-- 移动端步骤面板遮罩 -->
+<div id="mobilePanelOverlay" onclick="toggleMobilePanel()"
+  class="hidden fixed inset-0 bg-black/50 z-40"></div>
+<div id="mobilePanelDrawer"
+  class="hidden fixed right-0 top-0 bottom-0 w-80 bg-white z-50 overflow-y-auto shadow-2xl flex-col">
+  <div class="sticky top-0 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+    <div id="mobileStepsTitle" class="font-semibold text-sm text-slate-800">📄 步骤面板</div>
+    <button onclick="toggleMobilePanel()" class="text-slate-400 hover:text-slate-700 text-lg leading-none">✕</button>
+  </div>
+  <div id="mobileStepsList" class="px-4 py-3 flex flex-col gap-3"></div>
+</div>
+
+<!-- 图片放大灯箱 -->
+<div id="lightbox" onclick="closeLightbox()">
+  <img id="lightboxImg" src="" alt="">
+</div>
+
+<script>
+marked.setOptions({
+  highlight: (code, lang) => {
+    if (lang && hljs.getLanguage(lang)) return hljs.highlight(code, { language: lang }).value;
+    return hljs.highlightAuto(code).value;
+  },
+  breaks: true,
+  gfm: true,
+});
+
+let sessionId = 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+let sending = false;
+let mobilePanelOpen = false;
+
+// ── 自动调整 textarea 高度 ──────────────────────────────────────────────────
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 128) + 'px';
+}
+
+// ── 新对话 ─────────────────────────────────────────────────────────────────
+function clearSession() {
+  sessionId = 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+  document.getElementById('messages').innerHTML = `
+    <div class="self-start max-w-[85%] bg-slate-100 rounded-2xl rounded-tl-sm px-4 py-3 text-sm text-slate-700 leading-relaxed">
+      新对话已开始。有什么可以帮你？
+    </div>`;
+  document.getElementById('stepsList').innerHTML = '';
+  document.getElementById('stepsPanel').classList.add('hidden');
+  document.getElementById('stepsTitle').textContent = '📄 步骤面板';
+  document.getElementById('stepsDocType').textContent = '';
+  setStatus('');
+}
+
+// ── 移动端面板 ─────────────────────────────────────────────────────────────
+function toggleMobilePanel() {
+  mobilePanelOpen = !mobilePanelOpen;
+  const overlay = document.getElementById('mobilePanelOverlay');
+  const drawer = document.getElementById('mobilePanelDrawer');
+  if (mobilePanelOpen) {
+    overlay.classList.remove('hidden');
+    drawer.classList.remove('hidden');
+    drawer.classList.add('flex');
+  } else {
+    overlay.classList.add('hidden');
+    drawer.classList.add('hidden');
+    drawer.classList.remove('flex');
+  }
+}
+
+// ── 灯箱 ───────────────────────────────────────────────────────────────────
+function openLightbox(src) {
+  document.getElementById('lightboxImg').src = src;
+  document.getElementById('lightbox').classList.add('active');
+}
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('active');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+
+// ── 状态栏 ─────────────────────────────────────────────────────────────────
+function setStatus(text) {
+  document.getElementById('statusBar').textContent = text;
+}
+
+// ── 追加消息气泡 ───────────────────────────────────────────────────────────
+function appendMsg(role, html, id) {
+  const wrap = document.createElement('div');
+  if (role === 'user') {
+    wrap.className = 'self-end max-w-[85%] bg-slate-900 text-white rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap';
+    wrap.textContent = html;
+  } else {
+    wrap.className = 'self-start max-w-[85%] bg-slate-100 rounded-2xl rounded-tl-sm px-4 py-3 text-sm leading-relaxed msg-content';
+    wrap.innerHTML = html;
+  }
+  if (id) wrap.id = id;
+  const container = document.getElementById('messages');
+  container.appendChild(wrap);
+  wrap.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  return wrap;
+}
+
+// ── 渲染右侧步骤面板 ───────────────────────────────────────────────────────
+function renderSteps(sections, title, docType) {
+  const panel = document.getElementById('stepsPanel');
+  const titleEl = document.getElementById('stepsTitle');
+  const docTypeEl = document.getElementById('stepsDocType');
+  const list = document.getElementById('stepsList');
+  const mobileTitle = document.getElementById('mobileStepsTitle');
+  const mobileList = document.getElementById('mobileStepsList');
+
+  panel.classList.remove('hidden');
+  panel.classList.add('flex');
+  titleEl.textContent = '📄 ' + (title || '步骤列表');
+  mobileTitle.textContent = '📄 ' + (title || '步骤列表');
+  docTypeEl.textContent = docType || '';
+
+  const html = buildStepsHTML(sections);
+  list.innerHTML = html;
+  mobileList.innerHTML = html;
+
+  // 绑定图片点击
+  [list, mobileList].forEach(el => {
+    el.querySelectorAll('.step-img').forEach(img => {
+      img.addEventListener('click', () => openLightbox(img.src));
+    });
+  });
+}
+
+function buildStepsHTML(sections) {
+  if (!sections || !sections.length) return '<p class="text-slate-400 text-xs">暂无步骤数据</p>';
+  const sec = sections[0];
+  let html = '';
+
+  // overview images
+  (sec.overview_images || []).forEach(img => {
+    const url = (img.url || '').trim();
+    if (!url) return;
+    html += `<div class="rounded-lg overflow-hidden border border-slate-200">
+      <img src="${url}" class="step-img w-full object-cover" alt="${escHtml(img.caption||'')}">
+      ${img.caption ? `<div class="text-xs text-slate-500 px-2 py-1">${escHtml(img.caption)}</div>` : ''}
+    </div>`;
+  });
+
+  (sec.steps || []).forEach(step => {
+    const hitBg = step.is_hit ? 'bg-blue-50 border-blue-200' : 'bg-white border-slate-200';
+    html += `<div class="rounded-xl border ${hitBg} p-3">`;
+    html += `<div class="font-semibold text-xs text-slate-800 mb-1.5">${escHtml(String(step.step_num || ''))}. ${escHtml(step.content || '')}</div>`;
+
+    // warnings
+    (step.warnings || []).forEach(w => {
+      html += `<div class="flex gap-1 text-xs text-red-600 bg-red-50 rounded px-2 py-1 mb-1.5">⚠️ <span>${escHtml(w)}</span></div>`;
+    });
+
+    // sub_steps
+    if ((step.sub_steps || []).length) {
+      html += '<ul class="text-xs text-slate-600 list-disc pl-4 mb-1.5 space-y-0.5">';
+      step.sub_steps.forEach(s => { html += `<li>${escHtml(s.text || s)}</li>`; });
+      html += '</ul>';
+    }
+
+    // images
+    (step.images || []).forEach(img => {
+      const url = (img.url || '').trim();
+      if (!url) return;
+      html += `<img src="${url}" class="step-img w-full rounded-lg mt-1.5 border border-slate-100" alt="${escHtml(img.caption||'')}">`;
+      if (img.caption) html += `<div class="text-xs text-slate-400 mt-0.5">${escHtml(img.caption)}</div>`;
+    });
+
+    // tables
+    (step.tables || []).forEach(table => {
+      html += '<table class="w-full text-sm border-collapse mt-1.5">';
+      html += '<thead><tr>';
+      (table.headers || []).forEach(h => {
+        html += `<th class="border border-slate-200 px-2 py-1 bg-slate-50">${escHtml(h)}</th>`;
+      });
+      html += '</tr></thead>';
+      html += '<tbody>';
+      (table.rows || []).forEach(row => {
+        html += '<tr>';
+        row.forEach(cell => {
+          html += `<td class="border border-slate-200 px-2 py-1">${escHtml(String(cell ?? ''))}</td>`;
+        });
+        html += '</tr>';
+      });
+      html += '</tbody></table>';
+    });
+
+    html += '</div>';
+  });
+  return html;
+}
+
+function renderTable(tbl) {
+  if (!tbl) return '';
+  // tbl 可能是 {headers:[], rows:[[]]} 或二维数组
+  let headers = [], rows = [];
+  if (Array.isArray(tbl)) {
+    if (tbl.length === 0) return '';
+    headers = tbl[0];
+    rows = tbl.slice(1);
+  } else {
+    headers = tbl.headers || [];
+    rows = tbl.rows || [];
+  }
+  if (!headers.length && !rows.length) return '';
+  let html = '<div class="overflow-x-auto mt-1.5"><table class="step-table">';
+  if (headers.length) {
+    html += '<thead><tr>' + headers.map(h => `<th>${escHtml(String(h))}</th>`).join('') + '</tr></thead>';
+  }
+  html += '<tbody>';
+  rows.forEach(row => {
+    html += '<tr>' + (Array.isArray(row) ? row : [row]).map(c => `<td>${escHtml(String(c ?? ''))}</td>`).join('') + '</tr>';
+  });
+  html += '</tbody></table></div>';
+  return html;
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── 发送查询 ───────────────────────────────────────────────────────────────
+async function sendQuery() {
+  if (sending) return;
+  const input = document.getElementById('queryInput');
+  const query = input.value.trim();
+  if (!query) return;
+
+  sending = true;
+  document.getElementById('sendBtn').disabled = true;
+  input.value = '';
+  input.style.height = 'auto';
+
+  appendMsg('user', query);
+  const typingId = 'typing_' + Date.now();
+  const typingEl = appendMsg('assistant', '<span class="text-slate-400 italic text-xs animate-pulse">思考中...</span>', typingId);
+
+  setStatus('正在连接...');
+
+  const url = `/query/stream?query=${encodeURIComponent(query)}&session_id=${encodeURIComponent(sessionId)}`;
+  const es = new EventSource(url);
+  let fullText = '';
+  let msgEl = null;
+  let startTime = Date.now();
+
+  es.onmessage = (event) => {
+    let data;
+    try { data = JSON.parse(event.data); } catch { return; }
+
+    switch (data.event) {
+      case 'meta': {
+        const t = document.getElementById(typingId);
+        if (t) t.remove();
+        msgEl = appendMsg('assistant', '');
+        if (data.status === 'rejected') {
+          msgEl.textContent = data.message || '抱歉，我只能回答汽车维修相关的问题。';
+          es.close(); sending = false;
+          document.getElementById('sendBtn').disabled = false;
+          setStatus('');
+        } else {
+          setStatus('正在生成回答...');
+          if (data.title) {
+            renderSteps([], data.title, data.doc_type);
+          }
+        }
+        break;
+      }
+      case 'sections':
+        console.log('[sections]', JSON.stringify(data.sections, null, 2));
+        renderSteps(data.sections,
+          document.getElementById('stepsTitle').textContent.replace('📄 ',''),
+          document.getElementById('stepsDocType').textContent);
+        break;
+      case 'token':
+        fullText += data.text;
+        if (msgEl) {
+          msgEl.innerHTML = marked.parse(fullText);
+          msgEl.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
+          msgEl.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        }
+        break;
+      case 'done':
+        es.close();
+        sending = false;
+        document.getElementById('sendBtn').disabled = false;
+        const elapsed = data.elapsed_ms ? `${(data.elapsed_ms/1000).toFixed(1)}s` : '';
+        setStatus(elapsed ? `耗时 ${elapsed}` : '');
+        break;
+    }
+  };
+
+  es.onerror = () => {
+    es.close();
+    const t = document.getElementById(typingId);
+    if (t) t.remove();
+    if (!msgEl) appendMsg('assistant', '连接出错，请重试。');
+    sending = false;
+    document.getElementById('sendBtn').disabled = false;
+    setStatus('连接出错');
+  };
+}
+
+// ── 键盘事件 ───────────────────────────────────────────────────────────────
+document.getElementById('queryInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendQuery();
+  }
+});
+</script>
+</body>
+</html>

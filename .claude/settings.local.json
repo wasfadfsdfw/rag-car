@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python test_multiprocessing.py)",
+      "Bash(python test_worker_pickle.py)",
+      "Bash(cd /d \"D:/work-5-15/successcode-4-27\")",
+      "Bash(python3 -c \"import ast; ast.parse\\(open\\('run_orchestrator.py'\\).read\\(\\)\\)\")"
+    ]
+  }
+}
